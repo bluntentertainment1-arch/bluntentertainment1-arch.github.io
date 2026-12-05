@@ -80,7 +80,7 @@
 <div id="wall"></div>
 <footer>
   Stream Wall — a multi-stream viewer for watching several broadcasts at once.
-  Streams load muted at low quality for performance; use each tile's YT button to open a video on YouTube.
+  Streams load paused at low quality for performance; use each tile's YT button to open a video on YouTube.
   Please use in line with YouTube's Terms of Service.
 </footer>
 
@@ -88,12 +88,22 @@
   const COUNT = 20;
   const STAGGER_MS = 4000;
   const WARMUP_MS = 8000;
-  const QUALITY = "tiny";
   const STORE_KEY = "streamwall-settings";
   const $ = (id) => document.getElementById(id);
   const tiles = [];
   let apiReady = false;
   let queue = [];
+
+  // Helper to check if a number is prime
+  function isPrime(num) {
+    if (num <= 1) return false;
+    if (num <= 3) return true;
+    if (num % 2 === 0 || num % 3 === 0) return false;
+    for (let i = 5; i * i <= num; i += 6) {
+      if (num % i === 0 || num % (i + 2) === 0) return false;
+    }
+    return true;
+  }
 
   function setStatus(message) { $("status").textContent = message; }
 
@@ -146,47 +156,63 @@
     tile.screen.replaceChildren("Screen " + tile.number);
   }
 
-  function capQuality(player) {
+  function capQuality(player, quality) {
     try {
-      player.setPlaybackQualityRange(QUALITY, QUALITY);
-      player.setPlaybackQuality(QUALITY);
+      player.setPlaybackQualityRange(quality, quality);
+      player.setPlaybackQuality(quality);
     } catch (err) {}
   }
 
-  function makePlayer(tile, id) {
+  function makePlayer(tile, id, quality) {
     const holder = document.createElement("div");
     tile.screen.replaceChildren(holder);
     tile.videoId = id;
     tile.openBtn.hidden = false;
+    // Note: autoplay is removed from playerVars. We will manually play later.
     tile.player = new YT.Player(holder, {
       host: "https://www.youtube-nocookie.com",
       videoId: id,
-      playerVars: { autoplay: 1, mute: 1, loop: 1, playlist: id, playsinline: 1, rel: 0, vq: QUALITY },
+      playerVars: { 
+        mute: 0, // Unmuted by default so we can set low volume
+        loop: 1, 
+        playlist: id, 
+        playsinline: 1, 
+        rel: 0, 
+        vq: quality 
+      },
       events: {
-        onReady: (e) => capQuality(e.target),
-        onPlaybackQualityChange: (e) => { if (e.data !== QUALITY) capQuality(e.target); },
+        onReady: (e) => {
+          capQuality(e.target, quality);
+          e.target.setVolume(10); // Set very low volume (10%)
+        },
+        onPlaybackQualityChange: (e) => { 
+          if (e.data !== quality) capQuality(e.target, quality); 
+        },
         onError: () => setStatus("Screen " + tile.number + ": playback blocked or video unavailable. Use its 'YT' button, verify there once, then reload.")
       }
     });
   }
 
-  function loadLink(tile, text) {
+  function loadLink(tile, text, quality) {
     const id = parseYouTube(text);
     if (!id) { setStatus("Screen " + tile.number + ": please paste a YouTube video link."); return false; }
     if (!apiReady) { setStatus("YouTube player is still loading — try again in a second."); return false; }
+    
+    // Reuse existing player if possible
     if (tile.player && typeof tile.player.loadVideoById === "function") {
       try {
         tile.player.loadVideoById({ videoId: id });
-        tile.player.mute();
-        capQuality(tile.player);
+        tile.player.setVolume(10);
+        capQuality(tile.player, quality);
         tile.videoId = id;
         tile.openBtn.hidden = false;
         tile.input.value = text.trim();
         return true;
       } catch (e) {}
     }
+    
     clearTile(tile);
-    makePlayer(tile, id);
+    makePlayer(tile, id, quality);
     tile.input.value = text.trim();
     return true;
   }
@@ -230,7 +256,9 @@
     };
     element.querySelector("form").addEventListener("submit", (event) => {
       event.preventDefault();
-      loadLink(tile, tile.input.value);
+      // Determine quality based on slot number
+      const quality = isPrime(tile.number) ? "small" : "tiny"; // small=240p, tiny=144p
+      loadLink(tile, tile.input.value, quality);
     });
     tile.openBtn.title = "Open this video on YouTube";
     tile.openBtn.addEventListener("click", () => {
@@ -278,19 +306,25 @@
     const total = Number($("howMany").value);
     const gap = $("warmUp").checked ? WARMUP_MS : STAGGER_MS;
     tiles.slice(total).forEach((tile) => { clearTile(tile); tile.input.value = ""; });
+    
     queue = tiles.slice(0, total).map((tile, index) => setTimeout(() => {
-      loadLink(tile, links[index % links.length]);
+      // Determine quality: Prime slots get 240p ("small"), others get 144p ("tiny")
+      const quality = isPrime(tile.number) ? "small" : "tiny";
+      loadLink(tile, links[index % links.length], quality);
       setStatus("Loaded " + (index + 1) + " of " + total +
         (links.length > 1 ? " (rotating " + links.length + " videos)" : "") +
         (skipped ? " — " + skipped + " invalid link(s) ignored" : ""));
     }, index * gap));
-    setStatus("Loading " + total + " screens, one every " + (gap / 1000) + "s…");
+    setStatus("Loading " + total + " screens (paused). Press 'Play all' to start.");
   });
 
   $("playAll").addEventListener("click", () => forEachPlayerAwake(p => p.playVideo()));
   $("pauseAll").addEventListener("click", () => forEachPlayerAwake(p => p.pauseVideo()));
   $("muteAll").addEventListener("click", () => forEachPlayerAwake(p => p.mute()));
-  $("unmuteAll").addEventListener("click", () => forEachPlayerAwake(p => p.unMute()));
+  $("unmuteAll").addEventListener("click", () => forEachPlayerAwake(p => { 
+    p.unMute(); 
+    p.setVolume(10); // Ensure it stays low even after unmuting
+  }));
   $("clearAll").addEventListener("click", () => {
     stopQueue();
     tiles.forEach((tile) => { clearTile(tile); tile.input.value = ""; });
