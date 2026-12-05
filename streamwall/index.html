@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stream Wall — Multi-Stream Viewer</title>
+<meta name="description" content="Watch up to 20 YouTube streams at once in a clean two-row video wall.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='7' height='5' x='0.5' y='2' rx='1' fill='%23ff5c5c'/><rect width='7' height='5' x='8.5' y='2' rx='1' fill='%23ffb86b'/><rect width='7' height='5' x='0.5' y='9' rx='1' fill='%23ffb86b'/><rect width='7' height='5' x='8.5' y='9' rx='1' fill='%23ff5c5c'/></svg>">
+<style>
+  :root {
+    --bg: #0b0b0d; --panel: #131317; --border: #26262d;
+    --btn: #2b2b33; --btn-hover: #3a3a44; --accent: #ff5c5c;
+    --text: #eee; --muted: #8a8a95; --warn: #ffb86b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); padding: 12px; min-height: 100vh; display: flex; flex-direction: column; }
+  header { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; align-items: center; }
+  h1 { font-size: 1.15rem; margin-right: 8px; letter-spacing: .3px; }
+  h1 span { color: var(--accent); }
+  input[type="text"] { min-width: 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: #17171b; color: var(--text); font-size: 12px; transition: border-color .15s; }
+  input[type="text"]:focus { outline: none; border-color: var(--accent); }
+  button, select { padding: 6px 10px; border: 0; border-radius: 6px; background: var(--btn); color: var(--text); cursor: pointer; font-size: 12px; transition: background .15s; }
+  button:hover, select:hover { background: var(--btn-hover); }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  #applyAll { background: var(--accent); color: #fff; font-weight: 600; }
+  #applyAll:hover { background: #ff7373; }
+  .links { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+  .links input { flex: 1 1 200px; }
+  #status { width: 100%; font-size: 12px; color: var(--warn); min-height: 1em; }
+  label.opt { font-size: 12px; display: flex; align-items: center; gap: 4px; color: var(--muted); cursor: pointer; }
+  label.opt input { accent-color: var(--accent); }
+
+  #wall {
+    display: grid;
+    grid-template-rows: repeat(2, auto);
+    grid-auto-flow: column;
+    grid-auto-columns: 150px;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 6px;
+    scrollbar-color: var(--btn) var(--bg);
+  }
+  #wall.fit { grid-auto-columns: unset; overflow-x: hidden; }
+  .tile { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 3px; display: flex; flex-direction: column; gap: 3px; min-width: 0; transition: border-color .15s; }
+  .tile:hover { border-color: #3a3a44; }
+  .screen { aspect-ratio: 16 / 9; background: #000; border-radius: 5px; display: flex; align-items: center; justify-content: center; color: #555; font-size: 11px; overflow: hidden; }
+  .screen iframe { width: 100%; height: 100%; border: 0; }
+  .row { display: flex; gap: 3px; }
+  .row input { flex: 1; font-size: 11px; padding: 3px 5px; }
+  .row button { padding: 3px 6px; font-size: 11px; }
+  footer { margin-top: auto; padding-top: 14px; font-size: 11px; color: var(--muted); }
+  footer a { color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Stream<span>Wall</span></h1>
+  <div class="links">
+    <input id="allLink" type="text" placeholder="YouTube link 1 (used on all screens)">
+    <input id="link2" type="text" placeholder="YouTube link 2 (optional — rotates)">
+    <input id="link3" type="text" placeholder="YouTube link 3 (optional — rotates)">
+  </div>
+  <select id="howMany" aria-label="Number of screens to fill">
+    <option value="4">4 screens</option>
+    <option value="6" selected>6 screens</option>
+    <option value="9">9 screens</option>
+    <option value="12">12 screens</option>
+    <option value="20">20 screens</option>
+  </select>
+  <button id="applyAll" type="button">Use on all</button>
+  <label class="opt"><input id="warmUp" type="checkbox" checked> Warm up</label>
+  <button id="playAll" type="button">Play all</button>
+  <button id="pauseAll" type="button">Pause all</button>
+  <button id="muteAll" type="button">Mute all</button>
+  <button id="unmuteAll" type="button">Unmute all</button>
+  <button id="clearAll" type="button">Clear all</button>
+  <label class="opt"><input id="fitWidth" type="checkbox"> Fit width</label>
+  <p id="status" role="status"></p>
+</header>
+<div id="wall"></div>
+<footer>
+  Stream Wall — a multi-stream viewer for watching several broadcasts at once.
+  Streams load muted at low quality for performance; use each tile's YT button to open a video on YouTube.
+  Please use in line with YouTube's Terms of Service.
+</footer>
+
+<script>
+  const COUNT = 20;
+  const STAGGER_MS = 4000;
+  const WARMUP_MS = 8000;
+  const QUALITY = "tiny";
+  const STORE_KEY = "streamwall-settings";
+  const $ = (id) => document.getElementById(id);
+  const tiles = [];
+  let apiReady = false;
+  let queue = [];
+
+  function setStatus(message) { $("status").textContent = message; }
+
+  function saveSettings() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        links: [$("allLink").value, $("link2").value, $("link3").value],
+        count: $("howMany").value,
+        warmUp: $("warmUp").checked,
+        fit: $("fitWidth").checked
+      }));
+    } catch (e) {}
+  }
+
+  function restoreSettings() {
+    try {
+      const s = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+      if (!s) return;
+      [$("allLink"), $("link2"), $("link3")].forEach((el, i) => { el.value = (s.links && s.links[i]) || ""; });
+      if (s.count) $("howMany").value = s.count;
+      $("warmUp").checked = s.warmUp !== false;
+      $("fitWidth").checked = !!s.fit;
+    } catch (e) {}
+  }
+
+  function parseYouTube(text) {
+    let url;
+    try { url = new URL(text.trim()); } catch (e) { return null; }
+    if (url.protocol !== "https:") return null;
+    const host = url.hostname.replace(/^www\./, "").replace(/^m\./, "");
+    let id = null;
+    if (host === "youtu.be") {
+      id = url.pathname.slice(1).split("/")[0];
+    } else if (host === "youtube.com" || host === "youtube-nocookie.com") {
+      if (url.pathname === "/watch") id = url.searchParams.get("v");
+      else {
+        const m = url.pathname.match(/^\/(?:embed|shorts|live)\/([A-Za-z0-9_-]{11})/);
+        if (m) id = m[1];
+      }
+    }
+    return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+  }
+
+  function stopQueue() { queue.forEach(clearTimeout); queue = []; }
+
+  function clearTile(tile) {
+    if (tile.player) { try { tile.player.destroy(); } catch (e) {} tile.player = null; }
+    tile.videoId = null;
+    tile.openBtn.hidden = true;
+    tile.screen.replaceChildren("Screen " + tile.number);
+  }
+
+  function capQuality(player) {
+    try {
+      player.setPlaybackQualityRange(QUALITY, QUALITY);
+      player.setPlaybackQuality(QUALITY);
+    } catch (err) {}
+  }
+
+  function makePlayer(tile, id) {
+    const holder = document.createElement("div");
+    tile.screen.replaceChildren(holder);
+    tile.videoId = id;
+    tile.openBtn.hidden = false;
+    tile.player = new YT.Player(holder, {
+      host: "https://www.youtube-nocookie.com",
+      videoId: id,
+      playerVars: { autoplay: 1, mute: 1, loop: 1, playlist: id, playsinline: 1, rel: 0, vq: QUALITY },
+      events: {
+        onReady: (e) => capQuality(e.target),
+        onPlaybackQualityChange: (e) => { if (e.data !== QUALITY) capQuality(e.target); },
+        onError: () => setStatus("Screen " + tile.number + ": playback blocked or video unavailable. Use its 'YT' button, verify there once, then reload.")
+      }
+    });
+  }
+
+  function loadLink(tile, text) {
+    const id = parseYouTube(text);
+    if (!id) { setStatus("Screen " + tile.number + ": please paste a YouTube video link."); return false; }
+    if (!apiReady) { setStatus("YouTube player is still loading — try again in a second."); return false; }
+    if (tile.player && typeof tile.player.loadVideoById === "function") {
+      try {
+        tile.player.loadVideoById({ videoId: id });
+        tile.player.mute();
+        capQuality(tile.player);
+        tile.videoId = id;
+        tile.openBtn.hidden = false;
+        tile.input.value = text.trim();
+        return true;
+      } catch (e) {}
+    }
+    clearTile(tile);
+    makePlayer(tile, id);
+    tile.input.value = text.trim();
+    return true;
+  }
+
+  function layout() {
+    const total = Number($("howMany").value);
+    tiles.forEach((tile, i) => {
+      const hide = i >= total;
+      tile.element.hidden = hide;
+      if (hide && tile.player) { try { tile.player.pauseVideo(); } catch (e) {} }
+    });
+    const wall = $("wall");
+    if ($("fitWidth").checked) {
+      wall.classList.add("fit");
+      wall.style.gridTemplateColumns = "repeat(" + Math.ceil(total / 2) + ", minmax(0, 1fr))";
+    } else {
+      wall.classList.remove("fit");
+      wall.style.gridTemplateColumns = "";
+    }
+  }
+
+  for (let i = 1; i <= COUNT; i += 1) {
+    const element = document.createElement("div");
+    element.className = "tile";
+    element.innerHTML =
+      '<div class="screen"></div>' +
+      '<form class="row">' +
+      '<input type="text" placeholder="Link ' + i + '" aria-label="YouTube link ' + i + '">' +
+      '<button type="submit">Load</button>' +
+      '<button type="button" class="open" hidden>YT</button>' +
+      '<button type="button" class="clear" aria-label="Clear screen ' + i + '">X</button>' +
+      '</form>';
+    const tile = {
+      number: i,
+      element: element,
+      screen: element.querySelector(".screen"),
+      input: element.querySelector("input"),
+      openBtn: element.querySelector(".open"),
+      player: null,
+      videoId: null
+    };
+    element.querySelector("form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      loadLink(tile, tile.input.value);
+    });
+    tile.openBtn.title = "Open this video on YouTube";
+    tile.openBtn.addEventListener("click", () => {
+      if (tile.videoId) window.open("https://www.youtube.com/watch?v=" + tile.videoId, "_blank", "noopener");
+    });
+    element.querySelector(".clear").addEventListener("click", () => {
+      clearTile(tile);
+      tile.input.value = "";
+    });
+    clearTile(tile);
+    tiles.push(tile);
+    $("wall").appendChild(element);
+  }
+
+  restoreSettings();
+  layout();
+  $("howMany").addEventListener("change", () => { layout(); saveSettings(); });
+  $("fitWidth").addEventListener("change", () => { layout(); saveSettings(); });
+  $("warmUp").addEventListener("change", saveSettings);
+  ["allLink", "link2", "link3"].forEach(id => $(id).addEventListener("change", saveSettings));
+
+  function forEachPlayerAwake(command) {
+    const scrollX = window.scrollX, scrollY = window.scrollY;
+    const wallScroll = $("wall").scrollLeft;
+    tiles.forEach((tile) => {
+      if (!tile.player || tile.element.hidden) return;
+      const rect = tile.element.getBoundingClientRect();
+      const offScreen = rect.right < 0 || rect.left > innerWidth || rect.bottom < 0 || rect.top > innerHeight;
+      if (offScreen) tile.element.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+      try { command(tile.player); } catch (e) {}
+    });
+    $("wall").scrollLeft = wallScroll;
+    window.scrollTo(scrollX, scrollY);
+  }
+
+  $("applyAll").addEventListener("click", () => {
+    const rawLinks = [$("allLink").value, $("link2").value, $("link3").value];
+    const links = rawLinks.filter((t) => parseYouTube(t));
+    if (!links.length) { setStatus("Please paste at least one YouTube video link in link 1."); return; }
+    if (!apiReady) { setStatus("YouTube player is still loading — try again in a second."); return; }
+    const skipped = rawLinks.filter((t) => t.trim() && !parseYouTube(t)).length;
+    stopQueue();
+    layout();
+    saveSettings();
+    const total = Number($("howMany").value);
+    const gap = $("warmUp").checked ? WARMUP_MS : STAGGER_MS;
+    tiles.slice(total).forEach((tile) => { clearTile(tile); tile.input.value = ""; });
+    queue = tiles.slice(0, total).map((tile, index) => setTimeout(() => {
+      loadLink(tile, links[index % links.length]);
+      setStatus("Loaded " + (index + 1) + " of " + total +
+        (links.length > 1 ? " (rotating " + links.length + " videos)" : "") +
+        (skipped ? " — " + skipped + " invalid link(s) ignored" : ""));
+    }, index * gap));
+    setStatus("Loading " + total + " screens, one every " + (gap / 1000) + "s…");
+  });
+
+  $("playAll").addEventListener("click", () => forEachPlayerAwake(p => p.playVideo()));
+  $("pauseAll").addEventListener("click", () => forEachPlayerAwake(p => p.pauseVideo()));
+  $("muteAll").addEventListener("click", () => forEachPlayerAwake(p => p.mute()));
+  $("unmuteAll").addEventListener("click", () => forEachPlayerAwake(p => p.unMute()));
+  $("clearAll").addEventListener("click", () => {
+    stopQueue();
+    tiles.forEach((tile) => { clearTile(tile); tile.input.value = ""; });
+    $("allLink").value = ""; $("link2").value = ""; $("link3").value = "";
+    saveSettings();
+    setStatus("");
+  });
+
+  window.onYouTubeIframeAPIReady = () => { apiReady = true; };
+  const tag = document.createElement("script");
+  tag.src = "https://www.youtube.com/iframe_api";
+  tag.onerror = () => setStatus("Could not load the YouTube player API — check your internet connection.");
+  document.head.appendChild(tag);
+</script>
+</body>
+</html>
