@@ -76,7 +76,7 @@
 </header>
 <div id="wall"></div>
 <footer>
-  Stream Wall — Prime slots play at 240p, others at 144p. Click 'Play all' to start unmuted at 10% volume.
+  Stream Wall — Prime slots play at 240p, others at 144p. Starts muted, unmutes automatically once playing.
 </footer>
 
 <script>
@@ -158,34 +158,44 @@
     } catch (err) {}
   }
 
+  // Auto-unmute when video actually starts playing (state = PLAYING = 1)
+  function onStateChange(e, tile) {
+    if (e.data === YT.PlayerState.PLAYING) {
+      try {
+        e.target.unMute();
+        e.target.setVolume(10);
+      } catch (err) {}
+    }
+  }
+
   function makePlayer(tile, id, quality) {
     const holder = document.createElement("div");
     tile.screen.replaceChildren(holder);
     tile.videoId = id;
     tile.openBtn.hidden = false;
-    
-    // Hybrid approach: Autoplay MUTED to force decoder init & buffering.
-    // We do NOT unmute here. Unmuting happens ONLY inside the Play All click handler.
+
+    // Always start muted - browsers guarantee this works for any number of players
     tile.player = new YT.Player(holder, {
       host: "https://www.youtube-nocookie.com",
       videoId: id,
-      playerVars: { 
-        autoplay: 1, 
-        mute: 1,     
-        loop: 1, 
-        playlist: id, 
-        playsinline: 1, 
-        rel: 0, 
-        vq: quality 
+      playerVars: {
+        autoplay: 1,
+        mute: 1,
+        loop: 1,
+        playlist: id,
+        playsinline: 1,
+        rel: 0,
+        vq: quality
       },
       events: {
         onReady: (e) => {
           capQuality(e.target, quality);
           e.target.setVolume(10);
-          e.target.pauseVideo();   // Pause so user sees "ready" state
+          e.target.pauseVideo(); // Show paused state until user clicks Play
         },
-        onPlaybackQualityChange: (e) => { 
-          if (e.data !== quality) capQuality(e.target, quality); 
+        onStateChange: (e) => onStateChange(e, tile),
+        onPlaybackQualityChange: (e) => {
+          if (e.data !== quality) capQuality(e.target, quality);
         },
         onError: () => setStatus("Screen " + tile.number + ": playback blocked. Use 'YT' button.")
       }
@@ -196,10 +206,11 @@
     const id = parseYouTube(text);
     if (!id) { setStatus("Screen " + tile.number + ": invalid link."); return false; }
     if (!apiReady) { setStatus("API loading..."); return false; }
-    
+
     if (tile.player && typeof tile.player.loadVideoById === "function") {
       try {
         tile.player.loadVideoById({ videoId: id });
+        tile.player.mute(); // Ensure muted on re-cue
         tile.player.setVolume(10);
         capQuality(tile.player, quality);
         tile.videoId = id;
@@ -208,7 +219,7 @@
         return true;
       } catch (e) {}
     }
-    
+
     clearTile(tile);
     makePlayer(tile, id, quality);
     tile.input.value = text.trim();
@@ -277,44 +288,31 @@
   $("warmUp").addEventListener("change", saveSettings);
   ["allLink", "link2", "link3"].forEach(id => $(id).addEventListener("change", saveSettings));
 
-  // STAGGERED PLAYBACK TO BYPASS BROWSER SECURITY LIMITS
-  function forEachPlayerAwake(command, shouldUnmute = false) {
+  // Simultaneous play sweep - no stagger needed since we stay muted during play command
+  function forEachPlayerAwake(command) {
     const scrollX = window.scrollX, scrollY = window.scrollY;
     const wallScroll = $("wall").scrollLeft;
-    
-    // Stagger commands by 50ms to avoid browser blocking
-    tiles.forEach((tile, index) => {
+
+    tiles.forEach((tile) => {
       if (!tile.player || tile.element.hidden) return;
-      
-      setTimeout(() => {
-        tile.element.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
-        try { 
-          command(tile.player); 
-          if (shouldUnmute) {
-            tile.player.unMute();
-            tile.player.setVolume(10);
-          }
-        } catch (e) {}
-      }, index * 50); // 50ms stagger - imperceptible to humans but bypasses security
+      tile.element.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+      try { command(tile.player); } catch (e) {}
     });
-    
-    // Restore position after all commands are queued
-    setTimeout(() => {
-      $("wall").scrollLeft = wallScroll;
-      window.scrollTo(scrollX, scrollY);
-    }, tiles.length * 50 + 100);
+
+    $("wall").scrollLeft = wallScroll;
+    window.scrollTo(scrollX, scrollY);
   }
 
-  // KEEP-ALIVE TIMER
+  // Keep-alive timer to prevent OS throttling
   function startKeepAlive() {
     if (keepAliveInterval) clearInterval(keepAliveInterval);
     keepAliveInterval = setInterval(() => {
       tiles.forEach(tile => {
         if (tile.player && !tile.element.hidden) {
-          try { 
+          try {
             const vol = tile.player.getVolume();
-            tile.player.setVolume(vol); 
-          } catch(e) {}
+            tile.player.setVolume(vol);
+          } catch (e) {}
         }
       });
     }, 30000);
@@ -325,27 +323,28 @@
     const links = rawLinks.filter((t) => parseYouTube(t));
     if (!links.length) { setStatus("Paste at least one link."); return; }
     if (!apiReady) { setStatus("API loading..."); return; }
-    
+
     stopQueue();
     layout();
     saveSettings();
     const total = Number($("howMany").value);
     const gap = $("warmUp").checked ? WARMUP_MS : STAGGER_MS;
     tiles.slice(total).forEach((tile) => { clearTile(tile); tile.input.value = ""; });
-    
+
     queue = tiles.slice(0, total).map((tile, index) => setTimeout(() => {
       const quality = isPrime(tile.number) ? "small" : "tiny";
       loadLink(tile, links[index % links.length], quality);
       setStatus("Loaded " + (index + 1) + " of " + total);
     }, index * gap));
-    setStatus("Loaded & Pre-buffered (muted). Press 'Play all' to start unmuted.");
+    setStatus("Loaded & Pre-buffered (muted). Press 'Play all' to start.");
   });
 
   $("playAll").addEventListener("click", () => {
-    // Pass true to trigger unmute inside the trusted click event
-    forEachPlayerAwake(p => p.playVideo(), true);
+    // Play while muted - browsers ALWAYS allow this for any number of players
+    // onStateChange handler will auto-unmute each player as it confirms playback
+    forEachPlayerAwake(p => p.playVideo());
     startKeepAlive();
-    setStatus("Playing all streams simultaneously (unmuted @ 10%).");
+    setStatus("Playing all streams simultaneously. Unmuting as each starts...");
   });
 
   $("pauseAll").addEventListener("click", () => {
@@ -354,11 +353,11 @@
   });
 
   $("muteAll").addEventListener("click", () => forEachPlayerAwake(p => p.mute()));
-  $("unmuteAll").addEventListener("click", () => forEachPlayerAwake(p => { 
-    p.unMute(); 
-    p.setVolume(10); 
-  }, true));
-  
+  $("unmuteAll").addEventListener("click", () => forEachPlayerAwake(p => {
+    p.unMute();
+    p.setVolume(10);
+  }));
+
   $("clearAll").addEventListener("click", () => {
     stopQueue();
     if (keepAliveInterval) clearInterval(keepAliveInterval);
