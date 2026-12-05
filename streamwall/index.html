@@ -88,6 +88,7 @@
   const tiles = [];
   let apiReady = false;
   let queue = [];
+  let keepAliveInterval = null;
 
   // Helper to check if a number is prime
   function isPrime(num) {
@@ -163,12 +164,12 @@
     tile.screen.replaceChildren(holder);
     tile.videoId = id;
     tile.openBtn.hidden = false;
-    // Note: autoplay is removed. We load paused.
+    // No autoplay here. We wait for user command.
     tile.player = new YT.Player(holder, {
       host: "https://www.youtube-nocookie.com",
       videoId: id,
       playerVars: { 
-        mute: 0, // Unmuted so we can set low volume
+        mute: 0, 
         loop: 1, 
         playlist: id, 
         playsinline: 1, 
@@ -178,22 +179,21 @@
       events: {
         onReady: (e) => {
           capQuality(e.target, quality);
-          e.target.setVolume(10); // Set very low volume (10%)
+          e.target.setVolume(10);
         },
         onPlaybackQualityChange: (e) => { 
           if (e.data !== quality) capQuality(e.target, quality); 
         },
-        onError: () => setStatus("Screen " + tile.number + ": playback blocked or video unavailable. Use its 'YT' button, verify there once, then reload.")
+        onError: () => setStatus("Screen " + tile.number + ": playback blocked. Use 'YT' button.")
       }
     });
   }
 
   function loadLink(tile, text, quality) {
     const id = parseYouTube(text);
-    if (!id) { setStatus("Screen " + tile.number + ": please paste a YouTube video link."); return false; }
-    if (!apiReady) { setStatus("YouTube player is still loading — try again in a second."); return false; }
+    if (!id) { setStatus("Screen " + tile.number + ": invalid link."); return false; }
+    if (!apiReady) { setStatus("API loading..."); return false; }
     
-    // Reuse existing player if possible
     if (tile.player && typeof tile.player.loadVideoById === "function") {
       try {
         tile.player.loadVideoById({ videoId: id });
@@ -229,19 +229,6 @@
     }
   }
 
-  // Intersection Observer to keep off-screen players active
-  const observer = new IntersectionObserver((entries) => {
-    entries.forEach((entry) => {
-      const tile = tiles.find(t => t.element === entry.target);
-      if (tile && tile.player) {
-        // If it's visible, ensure it's playing if it was supposed to be
-        if (entry.isIntersecting) {
-          // We don't force play here to respect user pause, but we ensure it's not throttled
-        }
-      }
-    });
-  }, { threshold: 0.1 });
-
   for (let i = 1; i <= COUNT; i += 1) {
     const element = document.createElement("div");
     element.className = "tile";
@@ -267,7 +254,7 @@
       const quality = isPrime(tile.number) ? "small" : "tiny";
       loadLink(tile, tile.input.value, quality);
     });
-    tile.openBtn.title = "Open this video on YouTube";
+    tile.openBtn.title = "Open on YouTube";
     tile.openBtn.addEventListener("click", () => {
       if (tile.videoId) window.open("https://www.youtube.com/watch?v=" + tile.videoId, "_blank", "noopener");
     });
@@ -277,7 +264,6 @@
     });
     clearTile(tile);
     tiles.push(tile);
-    observer.observe(element);
     $("wall").appendChild(element);
   }
 
@@ -288,27 +274,45 @@
   $("warmUp").addEventListener("change", saveSettings);
   ["allLink", "link2", "link3"].forEach(id => $(id).addEventListener("change", saveSettings));
 
-  // Wake-up sweep to ensure commands reach off-screen players
+  // WAKE-UP SWEEP: Forces browser to acknowledge off-screen players
   function forEachPlayerAwake(command) {
     const scrollX = window.scrollX, scrollY = window.scrollY;
     const wallScroll = $("wall").scrollLeft;
+    
     tiles.forEach((tile) => {
       if (!tile.player || tile.element.hidden) return;
-      const rect = tile.element.getBoundingClientRect();
-      const offScreen = rect.right < 0 || rect.left > innerWidth || rect.bottom < 0 || rect.top > innerHeight;
-      if (offScreen) tile.element.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+      // Instantly snap view to this tile to wake it up
+      tile.element.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
       try { command(tile.player); } catch (e) {}
     });
+    
+    // Restore original position immediately
     $("wall").scrollLeft = wallScroll;
     window.scrollTo(scrollX, scrollY);
+  }
+
+  // KEEP-ALIVE: Prevents OS from throttling background videos
+  function startKeepAlive() {
+    if (keepAliveInterval) clearInterval(keepAliveInterval);
+    keepAliveInterval = setInterval(() => {
+      tiles.forEach(tile => {
+        if (tile.player && !tile.element.hidden) {
+          try { 
+            // Nudge volume to prove we're active without changing perceived level
+            const vol = tile.player.getVolume();
+            tile.player.setVolume(vol); 
+          } catch(e) {}
+        }
+      });
+    }, 30000); // Every 30 seconds
   }
 
   $("applyAll").addEventListener("click", () => {
     const rawLinks = [$("allLink").value, $("link2").value, $("link3").value];
     const links = rawLinks.filter((t) => parseYouTube(t));
-    if (!links.length) { setStatus("Please paste at least one YouTube video link in link 1."); return; }
-    if (!apiReady) { setStatus("YouTube player is still loading — try again in a second."); return; }
-    const skipped = rawLinks.filter((t) => t.trim() && !parseYouTube(t)).length;
+    if (!links.length) { setStatus("Paste at least one link."); return; }
+    if (!apiReady) { setStatus("API loading..."); return; }
+    
     stopQueue();
     layout();
     saveSettings();
@@ -319,22 +323,31 @@
     queue = tiles.slice(0, total).map((tile, index) => setTimeout(() => {
       const quality = isPrime(tile.number) ? "small" : "tiny";
       loadLink(tile, links[index % links.length], quality);
-      setStatus("Loaded " + (index + 1) + " of " + total +
-        (links.length > 1 ? " (rotating " + links.length + " videos)" : "") +
-        (skipped ? " — " + skipped + " invalid link(s) ignored" : ""));
+      setStatus("Loaded " + (index + 1) + " of " + total);
     }, index * gap));
-    setStatus("Loading " + total + " screens (paused). Press 'Play all' to start.");
+    setStatus("Loaded. Press 'Play all' to start simultaneously.");
   });
 
-  $("playAll").addEventListener("click", () => forEachPlayerAwake(p => p.playVideo()));
-  $("pauseAll").addEventListener("click", () => forEachPlayerAwake(p => p.pauseVideo()));
+  $("playAll").addEventListener("click", () => {
+    forEachPlayerAwake(p => p.playVideo());
+    startKeepAlive();
+    setStatus("Playing all streams simultaneously.");
+  });
+
+  $("pauseAll").addEventListener("click", () => {
+    forEachPlayerAwake(p => p.pauseVideo());
+    if (keepAliveInterval) clearInterval(keepAliveInterval);
+  });
+
   $("muteAll").addEventListener("click", () => forEachPlayerAwake(p => p.mute()));
   $("unmuteAll").addEventListener("click", () => forEachPlayerAwake(p => { 
     p.unMute(); 
     p.setVolume(10); 
   }));
+  
   $("clearAll").addEventListener("click", () => {
     stopQueue();
+    if (keepAliveInterval) clearInterval(keepAliveInterval);
     tiles.forEach((tile) => { clearTile(tile); tile.input.value = ""; });
     $("allLink").value = ""; $("link2").value = ""; $("link3").value = "";
     saveSettings();
@@ -344,7 +357,7 @@
   window.onYouTubeIframeAPIReady = () => { apiReady = true; };
   const tag = document.createElement("script");
   tag.src = "https://www.youtube.com/iframe_api";
-  tag.onerror = () => setStatus("Could not load the YouTube player API — check your internet connection.");
+  tag.onerror = () => setStatus("Could not load YouTube API.");
   document.head.appendChild(tag);
 </script>
 </body>
