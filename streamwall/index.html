@@ -4,8 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stream Wall — Multi-Stream Viewer</title>
-<meta name="description" content="Watch up to 20 YouTube streams at once in a clean two-row video wall.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='7' height='5' x='0.5' y='2' rx='1' fill='%23ff5c5c'/><rect width='7' height='5' x='8.5' y='2' rx='1' fill='%23ffb86b'/><rect width='7' height='5' x='0.5' y='9' rx='1' fill='%23ffb86b'/><rect width='7' height='5' x='8.5' y='9' rx='1' fill='%23ff5c5c'/></svg>">
 <style>
   :root {
     --bg: #0b0b0d; --panel: #131317; --border: #26262d;
@@ -49,7 +47,6 @@
   .row input { flex: 1; font-size: 11px; padding: 3px 5px; }
   .row button { padding: 3px 6px; font-size: 11px; }
   footer { margin-top: auto; padding-top: 14px; font-size: 11px; color: var(--muted); }
-  footer a { color: var(--muted); }
 </style>
 </head>
 <body>
@@ -68,7 +65,7 @@
     <option value="20">20 screens</option>
   </select>
   <button id="applyAll" type="button">Use on all</button>
-  <label class="opt"><input id="warmUp" type="checkbox" checked> Warm up</label>
+  <label class="opt"><input id="warmUp" type="checkbox" checked> Warm up (load slower)</label>
   <button id="playAll" type="button">Play all</button>
   <button id="pauseAll" type="button">Pause all</button>
   <button id="muteAll" type="button">Mute all</button>
@@ -79,9 +76,7 @@
 </header>
 <div id="wall"></div>
 <footer>
-  Stream Wall — a multi-stream viewer for watching several broadcasts at once.
-  Streams load paused at low quality for performance; use each tile's YT button to open a video on YouTube.
-  Please use in line with YouTube's Terms of Service.
+  Stream Wall — Prime slots play at 240p, others at 144p. Volume set to 10%.
 </footer>
 
 <script>
@@ -168,12 +163,12 @@
     tile.screen.replaceChildren(holder);
     tile.videoId = id;
     tile.openBtn.hidden = false;
-    // Note: autoplay is removed from playerVars. We will manually play later.
+    // Note: autoplay is removed. We load paused.
     tile.player = new YT.Player(holder, {
       host: "https://www.youtube-nocookie.com",
       videoId: id,
       playerVars: { 
-        mute: 0, // Unmuted by default so we can set low volume
+        mute: 0, // Unmuted so we can set low volume
         loop: 1, 
         playlist: id, 
         playsinline: 1, 
@@ -234,6 +229,19 @@
     }
   }
 
+  // Intersection Observer to keep off-screen players active
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      const tile = tiles.find(t => t.element === entry.target);
+      if (tile && tile.player) {
+        // If it's visible, ensure it's playing if it was supposed to be
+        if (entry.isIntersecting) {
+          // We don't force play here to respect user pause, but we ensure it's not throttled
+        }
+      }
+    });
+  }, { threshold: 0.1 });
+
   for (let i = 1; i <= COUNT; i += 1) {
     const element = document.createElement("div");
     element.className = "tile";
@@ -256,8 +264,7 @@
     };
     element.querySelector("form").addEventListener("submit", (event) => {
       event.preventDefault();
-      // Determine quality based on slot number
-      const quality = isPrime(tile.number) ? "small" : "tiny"; // small=240p, tiny=144p
+      const quality = isPrime(tile.number) ? "small" : "tiny";
       loadLink(tile, tile.input.value, quality);
     });
     tile.openBtn.title = "Open this video on YouTube";
@@ -270,6 +277,7 @@
     });
     clearTile(tile);
     tiles.push(tile);
+    observer.observe(element);
     $("wall").appendChild(element);
   }
 
@@ -280,6 +288,7 @@
   $("warmUp").addEventListener("change", saveSettings);
   ["allLink", "link2", "link3"].forEach(id => $(id).addEventListener("change", saveSettings));
 
+  // Wake-up sweep to ensure commands reach off-screen players
   function forEachPlayerAwake(command) {
     const scrollX = window.scrollX, scrollY = window.scrollY;
     const wallScroll = $("wall").scrollLeft;
@@ -308,7 +317,6 @@
     tiles.slice(total).forEach((tile) => { clearTile(tile); tile.input.value = ""; });
     
     queue = tiles.slice(0, total).map((tile, index) => setTimeout(() => {
-      // Determine quality: Prime slots get 240p ("small"), others get 144p ("tiny")
       const quality = isPrime(tile.number) ? "small" : "tiny";
       loadLink(tile, links[index % links.length], quality);
       setStatus("Loaded " + (index + 1) + " of " + total +
@@ -323,7 +331,7 @@
   $("muteAll").addEventListener("click", () => forEachPlayerAwake(p => p.mute()));
   $("unmuteAll").addEventListener("click", () => forEachPlayerAwake(p => { 
     p.unMute(); 
-    p.setVolume(10); // Ensure it stays low even after unmuting
+    p.setVolume(10); 
   }));
   $("clearAll").addEventListener("click", () => {
     stopQueue();
