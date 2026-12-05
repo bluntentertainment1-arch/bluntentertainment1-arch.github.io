@@ -76,7 +76,7 @@
 </header>
 <div id="wall"></div>
 <footer>
-  Stream Wall — Prime slots play at 240p, others at 144p. Volume set to 10%.
+  Stream Wall — Prime slots play at 240p, others at 144p. Click 'Play all' to start unmuted at 10% volume.
 </footer>
 
 <script>
@@ -164,14 +164,14 @@
     tile.videoId = id;
     tile.openBtn.hidden = false;
     
-    // Hybrid approach: Autoplay muted to force decoder init, 
-    // then immediately unmute and pause so it's ready at 10% vol.
+    // Hybrid approach: Autoplay MUTED to force decoder init & buffering.
+    // We do NOT unmute here. Unmuting happens ONLY inside the Play All click handler.
     tile.player = new YT.Player(holder, {
       host: "https://www.youtube-nocookie.com",
       videoId: id,
       playerVars: { 
         autoplay: 1, 
-        mute: 1,     // Required for browser autoplay policy
+        mute: 1,     
         loop: 1, 
         playlist: id, 
         playsinline: 1, 
@@ -181,8 +181,7 @@
       events: {
         onReady: (e) => {
           capQuality(e.target, quality);
-          e.target.unMute();       // Unmute immediately after load
-          e.target.setVolume(10);  // Set low volume
+          e.target.setVolume(10);
           e.target.pauseVideo();   // Pause so user sees "ready" state
         },
         onPlaybackQualityChange: (e) => { 
@@ -201,7 +200,6 @@
     if (tile.player && typeof tile.player.loadVideoById === "function") {
       try {
         tile.player.loadVideoById({ videoId: id });
-        tile.player.unMute();
         tile.player.setVolume(10);
         capQuality(tile.player, quality);
         tile.videoId = id;
@@ -279,15 +277,21 @@
   $("warmUp").addEventListener("change", saveSettings);
   ["allLink", "link2", "link3"].forEach(id => $(id).addEventListener("change", saveSettings));
 
-  // SIMULTANEOUS PLAY SWEEP
-  function forEachPlayerAwake(command) {
+  // SIMULTANEOUS PLAY SWEEP WITH UNMUTE
+  function forEachPlayerAwake(command, shouldUnmute = false) {
     const scrollX = window.scrollX, scrollY = window.scrollY;
     const wallScroll = $("wall").scrollLeft;
     
     tiles.forEach((tile) => {
       if (!tile.player || tile.element.hidden) return;
       tile.element.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
-      try { command(tile.player); } catch (e) {}
+      try { 
+        command(tile.player); 
+        if (shouldUnmute) {
+          tile.player.unMute();
+          tile.player.setVolume(10);
+        }
+      } catch (e) {}
     });
     
     $("wall").scrollLeft = wallScroll;
@@ -327,13 +331,14 @@
       loadLink(tile, links[index % links.length], quality);
       setStatus("Loaded " + (index + 1) + " of " + total);
     }, index * gap));
-    setStatus("Loaded & Pre-buffered. Press 'Play all' for simultaneous start.");
+    setStatus("Loaded & Pre-buffered (muted). Press 'Play all' to start unmuted.");
   });
 
   $("playAll").addEventListener("click", () => {
-    forEachPlayerAwake(p => p.playVideo());
+    // Pass true to trigger unmute inside the trusted click event
+    forEachPlayerAwake(p => p.playVideo(), true);
     startKeepAlive();
-    setStatus("Playing all streams simultaneously.");
+    setStatus("Playing all streams simultaneously (unmuted @ 10%).");
   });
 
   $("pauseAll").addEventListener("click", () => {
@@ -345,7 +350,7 @@
   $("unmuteAll").addEventListener("click", () => forEachPlayerAwake(p => { 
     p.unMute(); 
     p.setVolume(10); 
-  }));
+  }, true));
   
   $("clearAll").addEventListener("click", () => {
     stopQueue();
