@@ -277,25 +277,32 @@
   $("warmUp").addEventListener("change", saveSettings);
   ["allLink", "link2", "link3"].forEach(id => $(id).addEventListener("change", saveSettings));
 
-  // SIMULTANEOUS PLAY SWEEP WITH UNMUTE
+  // STAGGERED PLAYBACK TO BYPASS BROWSER SECURITY LIMITS
   function forEachPlayerAwake(command, shouldUnmute = false) {
     const scrollX = window.scrollX, scrollY = window.scrollY;
     const wallScroll = $("wall").scrollLeft;
     
-    tiles.forEach((tile) => {
+    // Stagger commands by 50ms to avoid browser blocking
+    tiles.forEach((tile, index) => {
       if (!tile.player || tile.element.hidden) return;
-      tile.element.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
-      try { 
-        command(tile.player); 
-        if (shouldUnmute) {
-          tile.player.unMute();
-          tile.player.setVolume(10);
-        }
-      } catch (e) {}
+      
+      setTimeout(() => {
+        tile.element.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+        try { 
+          command(tile.player); 
+          if (shouldUnmute) {
+            tile.player.unMute();
+            tile.player.setVolume(10);
+          }
+        } catch (e) {}
+      }, index * 50); // 50ms stagger - imperceptible to humans but bypasses security
     });
     
-    $("wall").scrollLeft = wallScroll;
-    window.scrollTo(scrollX, scrollY);
+    // Restore position after all commands are queued
+    setTimeout(() => {
+      $("wall").scrollLeft = wallScroll;
+      window.scrollTo(scrollX, scrollY);
+    }, tiles.length * 50 + 100);
   }
 
   // KEEP-ALIVE TIMER
