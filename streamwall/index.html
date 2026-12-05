@@ -163,15 +163,15 @@
     tile.screen.replaceChildren(holder);
     tile.videoId = id;
     tile.openBtn.hidden = false;
-    // CRITICAL: We still use autoplay:1 internally but mute it instantly.
-    // This forces the decoder to initialize immediately like before.
-    // We then pause it programmatically so it appears "loaded but paused".
+    
+    // Hybrid approach: Autoplay muted to force decoder init, 
+    // then immediately unmute and pause so it's ready at 10% vol.
     tile.player = new YT.Player(holder, {
       host: "https://www.youtube-nocookie.com",
       videoId: id,
       playerVars: { 
-        autoplay: 1, // Keep this to force decoder init
-        mute: 1,     // Mute required for autoplay
+        autoplay: 1, 
+        mute: 1,     // Required for browser autoplay policy
         loop: 1, 
         playlist: id, 
         playsinline: 1, 
@@ -181,9 +181,9 @@
       events: {
         onReady: (e) => {
           capQuality(e.target, quality);
-          e.target.setVolume(10);
-          // Immediately pause after ready so user sees "paused" state
-          e.target.pauseVideo();
+          e.target.unMute();       // Unmute immediately after load
+          e.target.setVolume(10);  // Set low volume
+          e.target.pauseVideo();   // Pause so user sees "ready" state
         },
         onPlaybackQualityChange: (e) => { 
           if (e.data !== quality) capQuality(e.target, quality); 
@@ -201,6 +201,7 @@
     if (tile.player && typeof tile.player.loadVideoById === "function") {
       try {
         tile.player.loadVideoById({ videoId: id });
+        tile.player.unMute();
         tile.player.setVolume(10);
         capQuality(tile.player, quality);
         tile.videoId = id;
@@ -283,14 +284,12 @@
     const scrollX = window.scrollX, scrollY = window.scrollY;
     const wallScroll = $("wall").scrollLeft;
     
-    // Force browser to acknowledge every player by snapping view
     tiles.forEach((tile) => {
       if (!tile.player || tile.element.hidden) return;
       tile.element.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
       try { command(tile.player); } catch (e) {}
     });
     
-    // Restore position instantly
     $("wall").scrollLeft = wallScroll;
     window.scrollTo(scrollX, scrollY);
   }
