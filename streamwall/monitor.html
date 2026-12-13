@@ -152,6 +152,12 @@
             display: block;
         }
         
+        .status-message.warning {
+            background: #ffa500;
+            color: black;
+            display: block;
+        }
+        
         .monitor-board {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
@@ -202,16 +208,31 @@
         
         .embed-container {
             width: 100%;
-            min-height: 352px;
+            height: 352px;
             background: #000;
             border-radius: 8px;
             overflow: hidden;
+            position: relative;
+        }
+        
+        .embed-container iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
         }
         
         .placeholder {
             text-align: center;
             padding: 60px 20px;
             color: #b3b3b3;
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
         
         .instructions {
@@ -231,6 +252,15 @@
             margin-left: 20px;
             line-height: 1.8;
         }
+        
+        .important-note {
+            background: #ffa500;
+            color: black;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            font-weight: bold;
+        }
     </style>
 </head>
 <body>
@@ -242,10 +272,13 @@
             <ol>
                 <li><strong>First:</strong> Login to <a href="https://open.spotify.com" target="_blank" style="color: #1DB954;">Spotify Web Player</a> in another tab</li>
                 <li><strong>Paste up to 4 playlist URLs</strong> in the boxes below</li>
-                <li><strong>Click "Load All"</strong> - playlists will be randomly distributed to 20 players</li>
-                <li><strong>Click "Play All"</strong> - all loaded playlists will play simultaneously!</li>
-                <li>Use "Pause All" to stop all playback</li>
+                <li><strong>Click "Load All"</strong> - ALL 20 players load immediately (no lazy loading!)</li>
+                <li><strong>Click "Play All"</strong> - triggers play on all embeds</li>
+                <li><strong>Important:</strong> Due to browser security, you may need to click play manually on each embed the first time</li>
             </ol>
+            <div class="important-note">
+                ⚠️ BROWSER LIMITATION: Modern browsers block automatic audio playback. Click "Play All" then manually click play on any embeds that don't start. After the first manual interaction, "Play All" will work better.
+            </div>
         </div>
     </div>
     
@@ -272,7 +305,7 @@
         </div>
         
         <div class="button-group">
-            <button class="btn btn-load" onclick="loadAllPlaylists()">📥 Load All</button>
+            <button class="btn btn-load" onclick="loadAllPlaylists()">📥 Load All (20 Players)</button>
             <button class="btn btn-play" onclick="playAll()">▶ Play All</button>
             <button class="btn btn-pause" onclick="pauseAll()">⏸ Pause All</button>
             <button class="btn btn-clear" onclick="clearAll()">🗑 Clear All</button>
@@ -292,8 +325,14 @@
         const TOTAL_BLOCKS = 20;
         const embedControllers = {};
         let iframeAPIReady = false;
+        let userHasInteracted = false;
         
-        // Initialize the board
+        // Track user interaction for autoplay policy
+        document.addEventListener('click', () => {
+            userHasInteracted = true;
+        }, { once: true });
+        
+        // Initialize the board with ALL placeholders immediately
         function initializeBoard() {
             const board = document.getElementById('monitorBoard');
             
@@ -312,7 +351,7 @@
             block.innerHTML = `
                 <div class="block-header">
                     <div class="block-number">${number}</div>
-                    <div class="block-status" id="status-${number}">Ready</div>
+                    <div class="block-status" id="status-${number}">Ready - Waiting for playlist</div>
                 </div>
                 <div class="embed-container" id="embed-${number}">
                     <div class="placeholder">
@@ -342,10 +381,10 @@
             
             setTimeout(() => {
                 statusDiv.style.display = 'none';
-            }, 3000);
+            }, 5000);
         }
         
-        // Load all playlists and distribute randomly
+        // Load all playlists and distribute randomly - NO LAZY LOADING
         function loadAllPlaylists() {
             const playlists = [];
             
@@ -378,43 +417,50 @@
                 [blocks[i], blocks[j]] = [blocks[j], blocks[i]];
             }
             
-            // Assign playlists to blocks (cycling through if fewer than 20)
+            // Load ALL playlists immediately - NO lazy loading attribute
             blocks.forEach((blockNum, index) => {
                 const playlistId = playlists[index % playlists.length];
-                loadPlaylistToBlock(blockNum, playlistId);
+                loadPlaylistToBlockImmediate(blockNum, playlistId);
             });
             
-            showStatus(`Loaded ${playlists.length} playlist(s) to ${TOTAL_BLOCKS} players!`, 'success');
+            showStatus(`✅ Loaded ${playlists.length} playlist(s) to ALL ${TOTAL_BLOCKS} players immediately!`, 'success');
         }
         
-        // Load a single playlist to a specific block
-        function loadPlaylistToBlock(blockNumber, playlistId) {
+        // Load a single playlist to a specific block - IMMEDIATE LOAD, NO LAZY
+        function loadPlaylistToBlockImmediate(blockNumber, playlistId) {
             const element = document.getElementById(`embed-${blockNumber}`);
             const statusElement = document.getElementById(`status-${blockNumber}`);
             
             statusElement.textContent = 'Loading...';
             
-            const uri = `spotify:playlist:${playlistId}`;
-            
-            // Method 1: Direct iframe (works immediately)
-            element.innerHTML = `
+            // CRITICAL: loading="eager" forces immediate load, NOT lazy
+            // Also removed loading attribute entirely to ensure immediate load
+            const iframeHtml = `
                 <iframe 
                     src="https://open.spotify.com/embed/playlist/${playlistId}?utm_source=generator&theme=0"
                     width="100%" 
                     height="352" 
-                    frameBorder="0" 
+                    frameborder="0" 
                     allowfullscreen="" 
                     allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                    loading="lazy"
-                    style="border-radius: 12px;"
+                    style="border-radius: 12px; border: none;"
                     id="iframe-${blockNumber}"
+                    loading="eager"
                 ></iframe>
             `;
             
-            // Method 2: Try to upgrade to iFrame API for better control
-            if (iframeAPIReady && window.IFrameAPI) {
-                setTimeout(() => {
+            element.innerHTML = iframeHtml;
+            statusElement.textContent = 'Loaded ✓ - Ready to play';
+            
+            // Try to initialize iFrame API controller after iframe loads
+            const iframe = document.getElementById(`iframe-${blockNumber}`);
+            iframe.onload = () => {
+                statusElement.textContent = 'Loaded ✓ - Ready';
+                
+                // Try iFrame API
+                if (iframeAPIReady && window.IFrameAPI) {
                     try {
+                        const uri = `spotify:playlist:${playlistId}`;
                         const options = {
                             width: '100%',
                             height: '352',
@@ -424,9 +470,8 @@
                         
                         const callback = (EmbedController) => {
                             embedControllers[blockNumber] = EmbedController;
-                            statusElement.textContent = 'Ready ✓';
+                            console.log(`Controller ready for block ${blockNumber}`);
                             
-                            // Listen for playback events
                             EmbedController.addListener('playback_update', (data) => {
                                 const block = document.getElementById(`block-${blockNumber}`);
                                 if (data.data.isPlaying) {
@@ -441,49 +486,85 @@
                         
                         window.IFrameAPI.createController(element, options, callback);
                     } catch (error) {
-                        console.log('iFrame API not available for block', blockNumber);
-                        statusElement.textContent = 'Ready (basic) ✓';
+                        console.log('iFrame API fallback for block', blockNumber);
                     }
-                }, 500);
-            } else {
-                statusElement.textContent = 'Ready ✓';
-            }
+                }
+            };
         }
         
-        // Play all embeds simultaneously
+        // Play all embeds - MULTIPLE METHODS to ensure it works
         function playAll() {
             let playedCount = 0;
+            let failedCount = 0;
             
             for (let i = 1; i <= TOTAL_BLOCKS; i++) {
                 const controller = embedControllers[i];
                 const iframe = document.getElementById(`iframe-${i}`);
+                const statusElement = document.getElementById(`status-${i}`);
                 
-                if (controller && controller.play) {
-                    // Use iFrame API if available
+                if (!iframe) continue;
+                
+                let played = false;
+                
+                // Method 1: iFrame API togglePlay/play
+                if (controller) {
                     try {
-                        controller.play();
-                        playedCount++;
+                        if (controller.togglePlay) {
+                            controller.togglePlay();
+                            played = true;
+                        } else if (controller.play) {
+                            controller.play();
+                            played = true;
+                        }
                     } catch (error) {
-                        console.log('Could not play block', i);
+                        console.log(`Method 1 failed for block ${i}:`, error);
                     }
-                } else if (iframe) {
-                    // Fallback: Try to click play button via postMessage
+                }
+                
+                // Method 2: postMessage to iframe
+                if (!played && iframe) {
                     try {
+                        // Try multiple message formats
                         iframe.contentWindow.postMessage({
                             type: 'command',
                             command: 'play'
                         }, 'https://open.spotify.com');
-                        playedCount++;
+                        
+                        iframe.contentWindow.postMessage({
+                            method: 'play'
+                        }, 'https://open.spotify.com');
+                        
+                        played = true;
                     } catch (error) {
-                        console.log('Could not send play command to block', i);
+                        console.log(`Method 2 failed for block ${i}:`, error);
                     }
+                }
+                
+                // Method 3: Reload iframe with autoplay parameter
+                if (!played && iframe) {
+                    try {
+                        const currentSrc = iframe.src;
+                        if (!currentSrc.includes('autoplay=1')) {
+                            iframe.src = currentSrc + '&autoplay=1';
+                            played = true;
+                        }
+                    } catch (error) {
+                        console.log(`Method 3 failed for block ${i}:`, error);
+                    }
+                }
+                
+                if (played) {
+                    playedCount++;
+                    statusElement.textContent = 'Attempting play...';
+                } else {
+                    failedCount++;
                 }
             }
             
             if (playedCount > 0) {
-                showStatus(`Playing ${playedCount} playlists simultaneously! 🎵`, 'success');
+                showStatus(`▶ Triggered play on ${playedCount}/${TOTAL_BLOCKS} players. Click manually on any that don't start!`, 'warning');
             } else {
-                showStatus('No playlists loaded or iFrame API not ready. Try clicking play manually on each embed.', 'error');
+                showStatus('❌ Could not trigger play. Please click play manually on each embed.', 'error');
             }
         }
         
@@ -494,17 +575,22 @@
             for (let i = 1; i <= TOTAL_BLOCKS; i++) {
                 const controller = embedControllers[i];
                 
-                if (controller && controller.pause) {
+                if (controller) {
                     try {
-                        controller.pause();
-                        pausedCount++;
+                        if (controller.pause) {
+                            controller.pause();
+                            pausedCount++;
+                        } else if (controller.togglePlay) {
+                            controller.togglePlay();
+                            pausedCount++;
+                        }
                     } catch (error) {
-                        console.log('Could not pause block', i);
+                        console.log(`Could not pause block ${i}`);
                     }
                 }
             }
             
-            showStatus(`Paused ${pausedCount} playlists`, 'success');
+            showStatus(`⏸ Paused ${pausedCount} players`, 'success');
         }
         
         // Clear all embeds
@@ -515,7 +601,7 @@
                 const block = document.getElementById(`block-${i}`);
                 
                 element.innerHTML = '<div class="placeholder"><p>Waiting for playlist...</p></div>';
-                statusElement.textContent = 'Ready';
+                statusElement.textContent = 'Ready - Waiting for playlist';
                 block.classList.remove('playing');
                 
                 delete embedControllers[i];
@@ -526,12 +612,12 @@
                 document.getElementById(`playlist-${i}`).value = '';
             }
             
-            showStatus('All players cleared', 'success');
+            showStatus('🗑 All players cleared', 'success');
         }
         
         // iFrame API ready callback
         window.onSpotifyIframeApiReady = (IFrameAPI) => {
-            console.log('Spotify iFrame API ready');
+            console.log('✅ Spotify iFrame API ready');
             window.IFrameAPI = IFrameAPI;
             iframeAPIReady = true;
         };
