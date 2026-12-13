@@ -26,46 +26,135 @@
         h1 {
             color: #1DB954;
             font-size: 2em;
-            margin-bottom: 15px;
+            margin-bottom: 20px;
         }
         
-        .cookie-warning {
+        .control-panel {
+            background: #181818;
+            padding: 25px;
+            border-radius: 12px;
+            max-width: 900px;
+            margin: 0 auto 30px;
+            border: 2px solid #282828;
+        }
+        
+        .control-panel h2 {
+            color: #1DB954;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+        }
+        
+        .playlist-inputs {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .input-group {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .input-group label {
+            margin-bottom: 8px;
+            color: #b3b3b3;
+            font-size: 14px;
+        }
+        
+        .playlist-input {
+            background: #282828;
+            border: 1px solid #404040;
+            padding: 12px;
+            border-radius: 6px;
+            color: white;
+            font-size: 14px;
+        }
+        
+        .playlist-input:focus {
+            outline: none;
+            border-color: #1DB954;
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        
+        .btn {
+            padding: 15px 30px;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+        
+        .btn-load {
+            background: #1DB954;
+            color: black;
+        }
+        
+        .btn-load:hover {
+            background: #1ed760;
+            transform: scale(1.05);
+        }
+        
+        .btn-play {
+            background: #1DB954;
+            color: black;
+        }
+        
+        .btn-play:hover {
+            background: #1ed760;
+            transform: scale(1.05);
+        }
+        
+        .btn-pause {
             background: #ff6b6b;
             color: white;
-            padding: 15px;
-            border-radius: 8px;
-            margin-bottom: 20px;
+        }
+        
+        .btn-pause:hover {
+            background: #ff5252;
+            transform: scale(1.05);
+        }
+        
+        .btn-clear {
+            background: #404040;
+            color: white;
+        }
+        
+        .btn-clear:hover {
+            background: #505050;
+        }
+        
+        .status-message {
+            text-align: center;
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 6px;
             display: none;
         }
         
-        .cookie-warning.show {
+        .status-message.success {
+            background: #1DB954;
+            color: black;
             display: block;
         }
         
-        .instructions {
-            background: #181818;
-            padding: 20px;
-            border-radius: 12px;
-            margin-bottom: 20px;
-            text-align: left;
-            max-width: 800px;
-            margin-left: auto;
-            margin-right: auto;
-        }
-        
-        .instructions h3 {
-            color: #1DB954;
-            margin-bottom: 10px;
-        }
-        
-        .instructions ol {
-            margin-left: 20px;
-            line-height: 1.8;
+        .status-message.error {
+            background: #ff6b6b;
+            color: white;
+            display: block;
         }
         
         .monitor-board {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
             gap: 20px;
             max-width: 2000px;
             margin: 0 auto;
@@ -79,9 +168,9 @@
             transition: all 0.3s ease;
         }
         
-        .audio-block:hover {
+        .audio-block.playing {
             border-color: #1DB954;
-            box-shadow: 0 4px 12px rgba(29, 185, 84, 0.3);
+            box-shadow: 0 0 20px rgba(29, 185, 84, 0.5);
         }
         
         .block-header {
@@ -105,36 +194,15 @@
             flex-shrink: 0;
         }
         
-        .playlist-input {
+        .block-status {
             flex: 1;
-            background: #282828;
-            border: 1px solid #404040;
-            padding: 10px 12px;
-            border-radius: 6px;
-            color: white;
             font-size: 14px;
-        }
-        
-        .playlist-input:focus {
-            outline: none;
-            border-color: #1DB954;
-        }
-        
-        .load-btn {
-            background: #1DB954;
-            color: black;
-            border: none;
-            padding: 10px 20px;
-            border-radius: 6px;
-            cursor: pointer;
-            font-weight: bold;
-            margin-left: 10px;
-            font-size: 14px;
+            color: #b3b3b3;
         }
         
         .embed-container {
             width: 100%;
-            min-height: 380px;
+            min-height: 352px;
             background: #000;
             border-radius: 8px;
             overflow: hidden;
@@ -142,22 +210,26 @@
         
         .placeholder {
             text-align: center;
-            padding: 40px 20px;
+            padding: 60px 20px;
             color: #b3b3b3;
         }
         
-        .login-prompt {
-            background: #282828;
-            padding: 15px;
+        .instructions {
+            background: #1a1a1a;
+            padding: 20px;
             border-radius: 8px;
-            margin-top: 10px;
-            text-align: center;
+            margin-bottom: 20px;
+            text-align: left;
         }
         
-        .login-link {
+        .instructions h3 {
             color: #1DB954;
-            text-decoration: underline;
-            cursor: pointer;
+            margin-bottom: 10px;
+        }
+        
+        .instructions ol {
+            margin-left: 20px;
+            line-height: 1.8;
         }
     </style>
 </head>
@@ -165,28 +237,48 @@
     <div class="header">
         <h1>🎵 Spotify Playlist Monitor Board</h1>
         
-        <div class="cookie-warning" id="cookieWarning">
-            ⚠️ <strong>Important:</strong> For full playback, you need to allow third-party cookies for Spotify. 
-            <br>See instructions below.
-        </div>
-        
         <div class="instructions">
-            <h3>🔐 How to Enable Full Playback (Not Just 30-Second Previews)</h3>
+            <h3>📋 How to Use</h3>
             <ol>
-                <li><strong>First, login to Spotify in a separate tab:</strong> 
-                    <a href="https://open.spotify.com" target="_blank" style="color: #1DB954;">Open Spotify Web Player</a> and login
-                </li>
-                <li><strong>Allow third-party cookies for this site:</strong>
-                    <ul style="margin-left: 20px; margin-top: 5px;">
-                        <li><strong>Chrome:</strong> Click the eye icon in address bar → "Site not working?" → Allow cookies</li>
-                        <li><strong>Safari:</strong> Settings → Privacy → Uncheck "Prevent cross-site tracking"</li>
-                        <li><strong>Firefox:</strong> Click shield icon → Disable Enhanced Tracking Protection for this site</li>
-                    </ul>
-                </li>
-                <li><strong>Refresh this page</strong> after enabling cookies</li>
-                <li><strong>Load your playlists</strong> - they should now play full tracks!</li>
+                <li><strong>First:</strong> Login to <a href="https://open.spotify.com" target="_blank" style="color: #1DB954;">Spotify Web Player</a> in another tab</li>
+                <li><strong>Paste up to 4 playlist URLs</strong> in the boxes below</li>
+                <li><strong>Click "Load All"</strong> - playlists will be randomly distributed to 20 players</li>
+                <li><strong>Click "Play All"</strong> - all loaded playlists will play simultaneously!</li>
+                <li>Use "Pause All" to stop all playback</li>
             </ol>
         </div>
+    </div>
+    
+    <div class="control-panel">
+        <h2>🎛️ Control Panel</h2>
+        
+        <div class="playlist-inputs">
+            <div class="input-group">
+                <label>Playlist 1</label>
+                <input type="text" class="playlist-input" id="playlist-1" placeholder="https://open.spotify.com/playlist/...">
+            </div>
+            <div class="input-group">
+                <label>Playlist 2</label>
+                <input type="text" class="playlist-input" id="playlist-2" placeholder="https://open.spotify.com/playlist/...">
+            </div>
+            <div class="input-group">
+                <label>Playlist 3</label>
+                <input type="text" class="playlist-input" id="playlist-3" placeholder="https://open.spotify.com/playlist/...">
+            </div>
+            <div class="input-group">
+                <label>Playlist 4</label>
+                <input type="text" class="playlist-input" id="playlist-4" placeholder="https://open.spotify.com/playlist/...">
+            </div>
+        </div>
+        
+        <div class="button-group">
+            <button class="btn btn-load" onclick="loadAllPlaylists()">📥 Load All</button>
+            <button class="btn btn-play" onclick="playAll()">▶ Play All</button>
+            <button class="btn btn-pause" onclick="pauseAll()">⏸ Pause All</button>
+            <button class="btn btn-clear" onclick="clearAll()">🗑 Clear All</button>
+        </div>
+        
+        <div class="status-message" id="statusMessage"></div>
     </div>
     
     <div class="monitor-board" id="monitorBoard">
@@ -199,20 +291,7 @@
     <script>
         const TOTAL_BLOCKS = 20;
         const embedControllers = {};
-        
-        // Check if third-party cookies might be blocked
-        function checkCookieSupport() {
-            // Try to detect if cookies are likely blocked
-            const testCookie = 'spotify_test=' + Date.now();
-            document.cookie = testCookie;
-            
-            if (document.cookie.indexOf('spotify_test') === -1) {
-                document.getElementById('cookieWarning').classList.add('show');
-            }
-            
-            // Clean up test cookie
-            document.cookie = 'spotify_test=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
-        }
+        let iframeAPIReady = false;
         
         // Initialize the board
         function initializeBoard() {
@@ -222,8 +301,6 @@
                 const block = createAudioBlock(i);
                 board.appendChild(block);
             }
-            
-            checkCookieSupport();
         }
         
         // Create individual audio block
@@ -235,18 +312,11 @@
             block.innerHTML = `
                 <div class="block-header">
                     <div class="block-number">${number}</div>
-                    <input type="text" 
-                           class="playlist-input" 
-                           id="input-${number}" 
-                           placeholder="Paste Spotify playlist URL...">
-                    <button class="load-btn" onclick="loadPlaylist(${number})">Load</button>
+                    <div class="block-status" id="status-${number}">Ready</div>
                 </div>
                 <div class="embed-container" id="embed-${number}">
                     <div class="placeholder">
-                        <p>Enter a playlist URL above to load</p>
-                        <div class="login-prompt">
-                            💡 Make sure you're logged into Spotify and have allowed cookies for full playback
-                        </div>
+                        <p>Waiting for playlist...</p>
                     </div>
                 </div>
             `;
@@ -256,107 +326,215 @@
         
         // Extract playlist ID from URL
         function extractPlaylistId(url) {
+            if (!url) return null;
             let match = url.match(/playlist\/([a-zA-Z0-9]+)/);
             if (match) return match[1];
-            
             match = url.match(/spotify:playlist:([a-zA-Z0-9]+)/);
             if (match) return match[1];
-            
             return null;
         }
         
-        // Load playlist using proper iframe with all necessary attributes
-        function loadPlaylist(blockNumber) {
-            const input = document.getElementById(`input-${blockNumber}`);
-            const url = input.value.trim();
+        // Show status message
+        function showStatus(message, type = 'success') {
+            const statusDiv = document.getElementById('statusMessage');
+            statusDiv.textContent = message;
+            statusDiv.className = `status-message ${type}`;
             
-            if (!url) {
-                alert('Please enter a playlist URL');
+            setTimeout(() => {
+                statusDiv.style.display = 'none';
+            }, 3000);
+        }
+        
+        // Load all playlists and distribute randomly
+        function loadAllPlaylists() {
+            const playlists = [];
+            
+            // Collect all non-empty playlist URLs
+            for (let i = 1; i <= 4; i++) {
+                const input = document.getElementById(`playlist-${i}`);
+                const url = input.value.trim();
+                if (url) {
+                    const playlistId = extractPlaylistId(url);
+                    if (playlistId) {
+                        playlists.push(playlistId);
+                    } else {
+                        showStatus(`Invalid URL in Playlist ${i}`, 'error');
+                        return;
+                    }
+                }
+            }
+            
+            if (playlists.length === 0) {
+                showStatus('Please enter at least one playlist URL', 'error');
                 return;
             }
             
-            const playlistId = extractPlaylistId(url);
-            if (!playlistId) {
-                alert('Invalid Spotify playlist URL');
-                return;
+            // Create array of 20 blocks
+            const blocks = Array.from({length: TOTAL_BLOCKS}, (_, i) => i + 1);
+            
+            // Shuffle blocks for random distribution
+            for (let i = blocks.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [blocks[i], blocks[j]] = [blocks[j], blocks[i]];
             }
             
-            const embedContainer = document.getElementById(`embed-${blockNumber}`);
+            // Assign playlists to blocks (cycling through if fewer than 20)
+            blocks.forEach((blockNum, index) => {
+                const playlistId = playlists[index % playlists.length];
+                loadPlaylistToBlock(blockNum, playlistId);
+            });
             
-            // CRITICAL: Use the correct iframe attributes for authentication
-            // The key is allowing storage access and using the right permissions
-            const iframeHtml = `
+            showStatus(`Loaded ${playlists.length} playlist(s) to ${TOTAL_BLOCKS} players!`, 'success');
+        }
+        
+        // Load a single playlist to a specific block
+        function loadPlaylistToBlock(blockNumber, playlistId) {
+            const element = document.getElementById(`embed-${blockNumber}`);
+            const statusElement = document.getElementById(`status-${blockNumber}`);
+            
+            statusElement.textContent = 'Loading...';
+            
+            const uri = `spotify:playlist:${playlistId}`;
+            
+            // Method 1: Direct iframe (works immediately)
+            element.innerHTML = `
                 <iframe 
                     src="https://open.spotify.com/embed/playlist/${playlistId}?utm_source=generator&theme=0"
                     width="100%" 
-                    height="380" 
+                    height="352" 
                     frameBorder="0" 
                     allowfullscreen="" 
-                    allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture; storage-access"
+                    allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
                     loading="lazy"
                     style="border-radius: 12px;"
-                    referrerpolicy="no-referrer-when-downgrade"
-                    sandbox="allow-same-origin allow-scripts allow-popups allow-forms allow-storage-access-by-user-activation"
+                    id="iframe-${blockNumber}"
                 ></iframe>
             `;
             
-            embedContainer.innerHTML = iframeHtml;
-            
-            // Also try using the iFrame API for better control
-            setTimeout(() => {
-                initializeWithIFrameAPI(blockNumber, playlistId);
-            }, 1000);
+            // Method 2: Try to upgrade to iFrame API for better control
+            if (iframeAPIReady && window.IFrameAPI) {
+                setTimeout(() => {
+                    try {
+                        const options = {
+                            width: '100%',
+                            height: '352',
+                            uri: uri,
+                            theme: 0
+                        };
+                        
+                        const callback = (EmbedController) => {
+                            embedControllers[blockNumber] = EmbedController;
+                            statusElement.textContent = 'Ready ✓';
+                            
+                            // Listen for playback events
+                            EmbedController.addListener('playback_update', (data) => {
+                                const block = document.getElementById(`block-${blockNumber}`);
+                                if (data.data.isPlaying) {
+                                    block.classList.add('playing');
+                                    statusElement.textContent = 'Playing ▶';
+                                } else {
+                                    block.classList.remove('playing');
+                                    statusElement.textContent = 'Paused ⏸';
+                                }
+                            });
+                        };
+                        
+                        window.IFrameAPI.createController(element, options, callback);
+                    } catch (error) {
+                        console.log('iFrame API not available for block', blockNumber);
+                        statusElement.textContent = 'Ready (basic) ✓';
+                    }
+                }, 500);
+            } else {
+                statusElement.textContent = 'Ready ✓';
+            }
         }
         
-        // Initialize with iFrame API for better authentication handling
-        function initializeWithIFrameAPI(blockNumber, playlistId) {
-            if (!window.onSpotifyIframeApiReady && !window.IFrameAPI) {
-                console.log('iFrame API not ready yet for block', blockNumber);
-                return;
-            }
+        // Play all embeds simultaneously
+        function playAll() {
+            let playedCount = 0;
             
-            const element = document.getElementById(`embed-${blockNumber}`);
-            const uri = `spotify:playlist:${playlistId}`;
-            
-            const options = {
-                width: '100%',
-                height: '380',
-                uri: uri,
-                theme: 0
-            };
-            
-            const callback = (EmbedController) => {
-                embedControllers[blockNumber] = EmbedController;
-                console.log(`Embed ${blockNumber} initialized with controller`);
+            for (let i = 1; i <= TOTAL_BLOCKS; i++) {
+                const controller = embedControllers[i];
+                const iframe = document.getElementById(`iframe-${i}`);
                 
-                // Listen for playback state changes
-                EmbedController.addListener('playback_update', (data) => {
-                    console.log(`Block ${blockNumber} playback update:`, data);
-                });
-            };
-            
-            try {
-                if (window.IFrameAPI) {
-                    window.IFrameAPI.createController(element, options, callback);
+                if (controller && controller.play) {
+                    // Use iFrame API if available
+                    try {
+                        controller.play();
+                        playedCount++;
+                    } catch (error) {
+                        console.log('Could not play block', i);
+                    }
+                } else if (iframe) {
+                    // Fallback: Try to click play button via postMessage
+                    try {
+                        iframe.contentWindow.postMessage({
+                            type: 'command',
+                            command: 'play'
+                        }, 'https://open.spotify.com');
+                        playedCount++;
+                    } catch (error) {
+                        console.log('Could not send play command to block', i);
+                    }
                 }
-            } catch (error) {
-                console.error('Error initializing iFrame API:', error);
             }
+            
+            if (playedCount > 0) {
+                showStatus(`Playing ${playedCount} playlists simultaneously! 🎵`, 'success');
+            } else {
+                showStatus('No playlists loaded or iFrame API not ready. Try clicking play manually on each embed.', 'error');
+            }
+        }
+        
+        // Pause all embeds
+        function pauseAll() {
+            let pausedCount = 0;
+            
+            for (let i = 1; i <= TOTAL_BLOCKS; i++) {
+                const controller = embedControllers[i];
+                
+                if (controller && controller.pause) {
+                    try {
+                        controller.pause();
+                        pausedCount++;
+                    } catch (error) {
+                        console.log('Could not pause block', i);
+                    }
+                }
+            }
+            
+            showStatus(`Paused ${pausedCount} playlists`, 'success');
+        }
+        
+        // Clear all embeds
+        function clearAll() {
+            for (let i = 1; i <= TOTAL_BLOCKS; i++) {
+                const element = document.getElementById(`embed-${i}`);
+                const statusElement = document.getElementById(`status-${i}`);
+                const block = document.getElementById(`block-${i}`);
+                
+                element.innerHTML = '<div class="placeholder"><p>Waiting for playlist...</p></div>';
+                statusElement.textContent = 'Ready';
+                block.classList.remove('playing');
+                
+                delete embedControllers[i];
+            }
+            
+            // Clear input fields
+            for (let i = 1; i <= 4; i++) {
+                document.getElementById(`playlist-${i}`).value = '';
+            }
+            
+            showStatus('All players cleared', 'success');
         }
         
         // iFrame API ready callback
         window.onSpotifyIframeApiReady = (IFrameAPI) => {
             console.log('Spotify iFrame API ready');
             window.IFrameAPI = IFrameAPI;
+            iframeAPIReady = true;
         };
-        
-        // Allow Enter key to load playlist
-        document.addEventListener('keypress', function(e) {
-            if (e.key === 'Enter' && e.target.classList.contains('playlist-input')) {
-                const blockId = e.target.id.split('-')[1];
-                loadPlaylist(parseInt(blockId));
-            }
-        });
         
         // Initialize on page load
         window.addEventListener('DOMContentLoaded', initializeBoard);
