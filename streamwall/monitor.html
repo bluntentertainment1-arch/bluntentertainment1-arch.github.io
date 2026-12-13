@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spotify Playlist Monitor Board</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #121212;
+            color: white;
+            padding: 20px;
+        }
+        
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #1DB954;
+            font-size: 2em;
+        }
+        
+        .monitor-board {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 20px;
+            max-width: 2000px;
+            margin: 0 auto;
+        }
+        
+        .audio-block {
+            background: #181818;
+            border-radius: 12px;
+            padding: 15px;
+            border: 2px solid #282828;
+            transition: all 0.3s ease;
+        }
+        
+        .audio-block:hover {
+            border-color: #1DB954;
+            box-shadow: 0 4px 12px rgba(29, 185, 84, 0.3);
+        }
+        
+        .block-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .block-number {
+            background: #1DB954;
+            color: black;
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 16px;
+            margin-right: 12px;
+            flex-shrink: 0;
+        }
+        
+        .playlist-input {
+            flex: 1;
+            background: #282828;
+            border: 1px solid #404040;
+            padding: 10px 12px;
+            border-radius: 6px;
+            color: white;
+            font-size: 14px;
+        }
+        
+        .playlist-input:focus {
+            outline: none;
+            border-color: #1DB954;
+        }
+        
+        .load-btn {
+            background: #1DB954;
+            color: black;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            margin-left: 10px;
+            font-size: 14px;
+            transition: background 0.2s;
+        }
+        
+        .load-btn:hover {
+            background: #1ed760;
+        }
+        
+        .embed-container {
+            width: 100%;
+            min-height: 380px;
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+            display: none;
+        }
+        
+        .embed-container.active {
+            display: block;
+        }
+        
+        iframe {
+            width: 100%;
+            height: 380px;
+            border: none;
+        }
+        
+        .placeholder {
+            text-align: center;
+            padding: 40px 20px;
+            color: #b3b3b3;
+        }
+        
+        .placeholder-icon {
+            font-size: 48px;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎵 Spotify Playlist Monitor Board</h1>
+    
+    <div class="monitor-board" id="monitorBoard">
+        <!-- 20 audio blocks will be generated here -->
+    </div>
+
+    <script>
+        const TOTAL_BLOCKS = 20;
+        
+        // Initialize the board
+        function initializeBoard() {
+            const board = document.getElementById('monitorBoard');
+            
+            for (let i = 1; i <= TOTAL_BLOCKS; i++) {
+                const block = createAudioBlock(i);
+                board.appendChild(block);
+            }
+        }
+        
+        // Create individual audio block
+        function createAudioBlock(number) {
+            const block = document.createElement('div');
+            block.className = 'audio-block';
+            block.id = `block-${number}`;
+            
+            block.innerHTML = `
+                <div class="block-header">
+                    <div class="block-number">${number}</div>
+                    <input type="text" 
+                           class="playlist-input" 
+                           id="input-${number}" 
+                           placeholder="Paste Spotify playlist URL...">
+                    <button class="load-btn" onclick="loadPlaylist(${number})">Load</button>
+                </div>
+                <div class="embed-container" id="embed-${number}">
+                    <div class="placeholder">
+                        <div class="placeholder-icon">🎶</div>
+                        <p>Enter a playlist URL above to load</p>
+                    </div>
+                </div>
+            `;
+            
+            return block;
+        }
+        
+        // Extract playlist ID from various Spotify URL formats
+        function extractPlaylistId(url) {
+            // Handle different URL formats:
+            // https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M
+            // spotify:playlist:37i9dQZF1DXcBWIGoYBM5M
+            // https://spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M
+            
+            let match = url.match(/playlist\/([a-zA-Z0-9]+)/);
+            if (match) return match[1];
+            
+            match = url.match(/spotify:playlist:([a-zA-Z0-9]+)/);
+            if (match) return match[1];
+            
+            return null;
+        }
+        
+        // Load playlist embed
+        function loadPlaylist(blockNumber) {
+            const input = document.getElementById(`input-${blockNumber}`);
+            const url = input.value.trim();
+            
+            if (!url) {
+                alert('Please enter a playlist URL');
+                return;
+            }
+            
+            const playlistId = extractPlaylistId(url);
+            if (!playlistId) {
+                alert('Invalid Spotify playlist URL. Make sure it looks like:\nhttps://open.spotify.com/playlist/xxxxx');
+                return;
+            }
+            
+            const embedContainer = document.getElementById(`embed-${blockNumber}`);
+            
+            // Generate Spotify embed iframe
+            // theme=0 for dark, theme=1 for light
+            const embedUrl = `https://open.spotify.com/embed/playlist/${playlistId}?utm_source=generator&theme=0`;
+            
+            embedContainer.innerHTML = `
+                <iframe 
+                    src="${embedUrl}" 
+                    width="100%" 
+                    height="380" 
+                    frameBorder="0" 
+                    allowfullscreen="" 
+                    allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" 
+                    loading="lazy">
+                </iframe>
+            `;
+            
+            embedContainer.classList.add('active');
+        }
+        
+        // Allow Enter key to load playlist
+        document.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter' && e.target.classList.contains('playlist-input')) {
+                const blockId = e.target.id.split('-')[1];
+                loadPlaylist(parseInt(blockId));
+            }
+        });
+        
+        // Initialize on page load
+        window.addEventListener('DOMContentLoaded', initializeBoard);
+    </script>
+</body>
+</html>
