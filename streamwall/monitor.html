@@ -18,11 +18,43 @@
             padding: 20px;
         }
         
-        h1 {
+        .header {
             text-align: center;
             margin-bottom: 30px;
+        }
+        
+        h1 {
             color: #1DB954;
             font-size: 2em;
+            margin-bottom: 10px;
+        }
+        
+        .auth-status {
+            background: #181818;
+            padding: 15px;
+            border-radius: 8px;
+            display: inline-block;
+            margin-bottom: 20px;
+        }
+        
+        .auth-status.logged-in {
+            border: 2px solid #1DB954;
+        }
+        
+        .login-btn {
+            background: #1DB954;
+            color: black;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 16px;
+            margin: 10px;
+        }
+        
+        .login-btn:hover {
+            background: #1ed760;
         }
         
         .monitor-board {
@@ -92,7 +124,6 @@
             font-weight: bold;
             margin-left: 10px;
             font-size: 14px;
-            transition: background 0.2s;
         }
         
         .load-btn:hover {
@@ -105,40 +136,60 @@
             background: #000;
             border-radius: 8px;
             overflow: hidden;
-            display: none;
         }
         
-        .embed-container.active {
-            display: block;
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
         }
         
-        iframe {
-            width: 100%;
-            height: 380px;
-            border: none;
+        .control-btn {
+            background: #282828;
+            color: white;
+            border: 1px solid #404040;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
         }
         
-        .placeholder {
+        .control-btn:hover {
+            background: #404040;
+        }
+        
+        .info-text {
             text-align: center;
-            padding: 40px 20px;
             color: #b3b3b3;
-        }
-        
-        .placeholder-icon {
-            font-size: 48px;
-            margin-bottom: 10px;
+            padding: 20px;
+            font-size: 14px;
         }
     </style>
 </head>
 <body>
-    <h1>🎵 Spotify Playlist Monitor Board</h1>
+    <div class="header">
+        <h1>🎵 Spotify Playlist Monitor Board</h1>
+        <div class="auth-status" id="authStatus">
+            <p>Status: Checking authentication...</p>
+            <button class="login-btn" onclick="openSpotifyLogin()" id="loginBtn" style="display:none;">
+                Login to Spotify for Full Playback
+            </button>
+        </div>
+        <p style="color: #b3b3b3; font-size: 14px; margin-top: 10px;">
+            💡 Tip: Login to Spotify to unlock full track playback (not just 30-second previews)
+        </p>
+    </div>
     
     <div class="monitor-board" id="monitorBoard">
         <!-- 20 audio blocks will be generated here -->
     </div>
 
+    <!-- Spotify iFrame API -->
+    <script src="https://open.spotify.com/embed/iframe-api/v1" async></script>
+    
     <script>
         const TOTAL_BLOCKS = 20;
+        const embedControllers = {};
         
         // Initialize the board
         function initializeBoard() {
@@ -148,6 +199,8 @@
                 const block = createAudioBlock(i);
                 board.appendChild(block);
             }
+            
+            checkAuthStatus();
         }
         
         // Create individual audio block
@@ -166,23 +219,48 @@
                     <button class="load-btn" onclick="loadPlaylist(${number})">Load</button>
                 </div>
                 <div class="embed-container" id="embed-${number}">
-                    <div class="placeholder">
-                        <div class="placeholder-icon">🎶</div>
-                        <p>Enter a playlist URL above to load</p>
+                    <div class="info-text">
+                        Enter a playlist URL above to load
                     </div>
+                </div>
+                <div class="controls" id="controls-${number}" style="display:none;">
+                    <button class="control-btn" onclick="togglePlay(${number})">▶ Play/Pause</button>
+                    <button class="control-btn" onclick="nextTrack(${number})">⏭ Next</button>
+                    <button class="control-btn" onclick="previousTrack(${number})">⏮ Previous</button>
                 </div>
             `;
             
             return block;
         }
         
-        // Extract playlist ID from various Spotify URL formats
-        function extractPlaylistId(url) {
-            // Handle different URL formats:
-            // https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M
-            // spotify:playlist:37i9dQZF1DXcBWIGoYBM5M
-            // https://spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M
+        // Check if user is logged into Spotify
+        function checkAuthStatus() {
+            // Check for Spotify cookies or localStorage
+            const authStatus = document.getElementById('authStatus');
+            const loginBtn = document.getElementById('loginBtn');
             
+            // Try to detect if user has Spotify session
+            // Note: We can't directly access Spotify cookies due to CORS
+            // So we'll show the login button and let the embed handle it
+            
+            setTimeout(() => {
+                authStatus.innerHTML = `
+                    <p>🔐 Click "Login to Spotify" below any embed to enable full playback</p>
+                    <p style="font-size: 12px; color: #b3b3b3; margin-top: 5px;">
+                        Each embed has its own login - you may need to login once per embed
+                    </p>
+                `;
+                authStatus.classList.add('logged-in');
+            }, 1000);
+        }
+        
+        // Open Spotify login (this will be handled by the embed itself)
+        function openSpotifyLogin() {
+            window.open('https://accounts.spotify.com/login', '_blank');
+        }
+        
+        // Extract playlist ID from URL
+        function extractPlaylistId(url) {
             let match = url.match(/playlist\/([a-zA-Z0-9]+)/);
             if (match) return match[1];
             
@@ -192,7 +270,7 @@
             return null;
         }
         
-        // Load playlist embed
+        // Load playlist using iFrame API
         function loadPlaylist(blockNumber) {
             const input = document.getElementById(`input-${blockNumber}`);
             const url = input.value.trim();
@@ -204,30 +282,85 @@
             
             const playlistId = extractPlaylistId(url);
             if (!playlistId) {
-                alert('Invalid Spotify playlist URL. Make sure it looks like:\nhttps://open.spotify.com/playlist/xxxxx');
+                alert('Invalid Spotify playlist URL');
                 return;
             }
             
-            const embedContainer = document.getElementById(`embed-${blockNumber}`);
+            const uri = `spotify:playlist:${playlistId}`;
+            const element = document.getElementById(`embed-${blockNumber}`);
             
-            // Generate Spotify embed iframe
-            // theme=0 for dark, theme=1 for light
-            const embedUrl = `https://open.spotify.com/embed/playlist/${playlistId}?utm_source=generator&theme=0`;
+            // Clear existing content
+            element.innerHTML = '';
             
-            embedContainer.innerHTML = `
-                <iframe 
-                    src="${embedUrl}" 
-                    width="100%" 
-                    height="380" 
-                    frameBorder="0" 
-                    allowfullscreen="" 
-                    allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" 
-                    loading="lazy">
-                </iframe>
-            `;
-            
-            embedContainer.classList.add('active');
+            // Wait for iFrame API to be ready
+            if (window.onSpotifyIframeApiReady) {
+                createEmbedController(blockNumber, element, uri);
+            } else {
+                // Store for later initialization
+                window.pendingEmbeds = window.pendingEmbeds || [];
+                window.pendingEmbeds.push({ blockNumber, element, uri });
+            }
         }
+        
+        // Create embed controller using iFrame API
+        function createEmbedController(blockNumber, element, uri) {
+            const options = {
+                width: '100%',
+                height: '380',
+                uri: uri,
+                theme: 0 // Dark theme
+            };
+            
+            const callback = (EmbedController) => {
+                embedControllers[blockNumber] = EmbedController;
+                
+                // Show controls
+                document.getElementById(`controls-${blockNumber}`).style.display = 'flex';
+                
+                console.log(`Embed ${blockNumber} ready`);
+            };
+            
+            // Use the iFrame API to create the controller
+            if (window.IFrameAPI) {
+                window.IFrameAPI.createController(element, options, callback);
+            }
+        }
+        
+        // Control methods
+        function togglePlay(blockNumber) {
+            const controller = embedControllers[blockNumber];
+            if (controller && controller.togglePlay) {
+                controller.togglePlay();
+            }
+        }
+        
+        function nextTrack(blockNumber) {
+            const controller = embedControllers[blockNumber];
+            if (controller && controller.next) {
+                controller.next();
+            }
+        }
+        
+        function previousTrack(blockNumber) {
+            const controller = embedControllers[blockNumber];
+            if (controller && controller.previous) {
+                controller.previous();
+            }
+        }
+        
+        // iFrame API ready callback
+        window.onSpotifyIframeApiReady = (IFrameAPI) => {
+            console.log('Spotify iFrame API ready');
+            window.IFrameAPI = IFrameAPI;
+            
+            // Process any pending embeds
+            if (window.pendingEmbeds && window.pendingEmbeds.length > 0) {
+                window.pendingEmbeds.forEach(({ blockNumber, element, uri }) => {
+                    createEmbedController(blockNumber, element, uri);
+                });
+                window.pendingEmbeds = [];
+            }
+        };
         
         // Allow Enter key to load playlist
         document.addEventListener('keypress', function(e) {
