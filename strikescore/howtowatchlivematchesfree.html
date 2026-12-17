@@ -11,12 +11,14 @@
         :root {
             --green: #34C759;
             --green-dark: #248A3D;
-            --green-glow: rgba(52, 199, 89, 0.3);
             --black: #0A0A0A;
             --black-light: #141414;
             --white: #FFFFFF;
             --gray: #8E8E93;
             --gray-light: #C7C7CC;
+            --amber: #FFB84D;
+            --amber-bg: rgba(255, 184, 77, 0.1);
+            --amber-border: rgba(255, 184, 77, 0.3);
         }
 
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -47,7 +49,7 @@
 
         .guide-title {
             text-align: center;
-            margin-bottom: 3.5rem;
+            margin-bottom: 2rem;
         }
 
         .guide-title h2 {
@@ -61,6 +63,32 @@
         .guide-title p {
             color: var(--gray);
             font-size: 1rem;
+        }
+
+        /* Browser Warning Banner */
+        .browser-warning {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.75rem;
+            padding: 1rem 1.25rem;
+            background: var(--amber-bg);
+            border: 1px solid var(--amber-border);
+            border-radius: 12px;
+            margin-bottom: 3rem;
+            font-size: 0.9rem;
+            line-height: 1.5;
+            color: var(--amber);
+        }
+
+        .browser-warning-icon {
+            flex-shrink: 0;
+            font-size: 1.25rem;
+            margin-top: 1px;
+        }
+
+        .browser-warning strong {
+            color: var(--amber);
+            font-weight: 700;
         }
 
         /* Vertical Timeline Layout */
@@ -217,6 +245,14 @@
             <div class="guide-title">
                 <h2>How to Watch <span>Live Matches</span></h2>
                 <p>Stream any match in HD for free — iPhone & Android</p>
+            </div>
+
+            <!-- BROWSER WARNING -->
+            <div class="browser-warning">
+                <span class="browser-warning-icon">⚠️</span>
+                <div>
+                    <strong>Coming from TikTok?</strong> TikTok blocks App Store and Play Store links. Please copy this page URL and open it in <strong>Chrome</strong> or <strong>Safari</strong> to download the app and start watching.
+                </div>
             </div>
 
             <div class="instruction-list">
